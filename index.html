@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitwash Laundromat</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+
+        /* Continuous washing machine spin */
+        @keyframes wash-spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .animate-wash-spin {
+            animation: wash-spin 0.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+        }
+
+        /* Machine vibration during spin cycle */
+        @keyframes vibrate {
+            0% {
+                transform: translate(0, 0);
+            }
+
+            25% {
+                transform: translate(2px, -1px);
+            }
+
+            50% {
+                transform: translate(-1px, 2px);
+            }
+
+            75% {
+                transform: translate(1px, -2px);
+            }
+
+            100% {
+                transform: translate(0, 0);
+            }
+        }
+
+        .animate-vibrate {
+            animation: vibrate 0.1s linear infinite;
+        }
+
+        /* Background floating bubbles */
+        @keyframes bubble-float {
+            0% {
+                transform: translateY(110vh) translateX(0);
+                opacity: 0;
+            }
+
+            20% {
+                opacity: 0.4;
+            }
+
+            80% {
+                opacity: 0.4;
+            }
+
+            100% {
+                transform: translateY(-10vh) translateX(20px);
+                opacity: 0;
+            }
+        }
+
+        .bubble {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 165, 0, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .transition-all-500 {
+            transition: all 500ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+
+<body class="bg-zinc-50 text-black font-sans selection:bg-orange-500 selection:text-white overflow-x-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const paths = {
+                sparkles: <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />,
+                shirt: <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />,
+                droplets: <><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.8-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" /><path d="M12.56 6c-2.2 0-4 1.83-4 4.05 0 1.16.57 2.26 1.71 3.19s2.29 2.3 2.29 3.76c.29-1.45 1.14-2.8 2.29-3.76s1.71-2.03 1.71-3.19c0-2.22-1.8-4.05-4-4.05z" /><path d="M17 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S17.29 6.75 17 5.3c-.29 1.45-1.14 2.8-2.29 3.76S13 11.1 13 12.25c0 2.22 1.8 4.05 4 4.05z" /></>,
+                dollar: <><line x1="12" x2="12" y1="2" y2="22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>,
+                map: <><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>,
+                clock: <><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>,
+                phone: <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.05 12.05 0 0 0 .57 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.05 12.05 0 0 0 2.81.57A2 2 0 0 1 22 16.92z" />
+            };
+
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                    {paths[name]}
+                </svg>
+            );
+        };
+
+        const BubbleBackground = () => {
+            const bubbles = useMemo(() => Array.from({ length: 12 }, (_, i) => ({
+                id: i,
+                left: Math.random() * 100,
+                size: Math.random() * 40 + 20,
+                delay: Math.random() * 10,
+                duration: Math.random() * 10 + 15
+            })), []);
+
+            return (
+                <div className="fixed inset-0 pointer-events-none overflow-hidden">
+                    {bubbles.map(b => (
+                        <div
+                            key={b.id}
+                            className="bubble"
+                            style={{
+                                left: `${b.left}%`,
+                                width: `${b.size}px`,
+                                height: `${b.size}px`,
+                                animation: `bubble-float ${b.duration}s linear infinite`,
+                                animationDelay: `${b.delay}s`
+                            }}
+                        />
+                    ))}
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [activeCycle, setActiveCycle] = useState('load');
+            const [isSpinning, setIsSpinning] = useState(false);
+            const [currentStatus, setCurrentStatus] = useState("READY TO WASH");
+            const navRef = useRef(null);
+
+            const scrollToNav = () => {
+                if (navRef.current) {
+                    const yOffset = -120;
+                    const y = navRef.current.getBoundingClientRect().top + window.pageYOffset + yOffset;
+                    window.scrollTo({ top: y, behavior: 'smooth' });
+                }
+            };
+
+            const handleCycleChange = (cycle) => {
+                if (cycle === activeCycle || isSpinning) return;
+                setIsSpinning(true);
+                setCurrentStatus("STABILIZING...");
+
+                setTimeout(() => setCurrentStatus("SPINNING UP..."), 200);
+
+                setTimeout(() => {
+                    setActiveCycle(cycle);
+                    setIsSpinning(false);
+                    setCurrentStatus("CYCLE COMPLETE");
+                    setTimeout(() => setCurrentStatus(cycle === 'load' ? 'READY TO WASH' : 'MONITORING...'), 1500);
+                }, 1200);
+            };
+
+            const navItems = [
+                { id: 'load', label: 'Welcome', icon: 'shirt' },
+                { id: 'wash', label: 'Services', icon: 'droplets' },
+                { id: 'spin', label: 'Pricing', icon: 'dollar' },
+                { id: 'dry', label: 'Location', icon: 'map' },
+            ];
+
+            return (
+                <div className="min-h-screen bg-zinc-50 flex flex-col items-center">
+                    <BubbleBackground />
+
+                    {/* Header */}
+                    <nav className="w-full bg-black text-white py-4 px-4 md:px-8 flex justify-between items-center sticky top-0 z-50 shadow-2xl border-b-4 border-orange-500">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-orange-500 p-2 rounded-sm rotate-3 shadow-lg">
+                                <Icon name="sparkles" className="text-black" />
+                            </div>
+                            <h1 className="text-xl md:text-3xl font-black tracking-tighter uppercase italic">
+                                BIT<span className="text-orange-500">WASH</span>
+                            </h1>
+                        </div>
+                        <div className="flex gap-4 md:gap-8 items-center">
+                            <div className="hidden sm:flex flex-col items-end">
+                                <span className="text-[10px] font-bold text-orange-500 uppercase tracking-widest">Legazpi Branch</span>
+                                <span className="text-xs font-black uppercase flex items-center gap-2">
+                                    <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                                    Accepting Loads
+                                </span>
+                            </div>
+                            <button
+                                onClick={scrollToNav}
+                                className="bg-white text-black px-4 py-2 text-[10px] font-black uppercase tracking-widest hover:bg-orange-500 transition-colors active:scale-95 transform transition-transform"
+                            >
+                                Quick Start
+                            </button>
+                        </div>
+                    </nav>
+
+                    <main className="container mx-auto px-4 py-12 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-12 xl:gap-24 w-full max-w-7xl relative z-10">
+
+                        {/* Visual Section: The Industrial Machine */}
+                        <div className="relative w-full max-w-sm sm:max-w-md lg:sticky lg:top-32">
+                            <div className={`bg-black p-6 sm:p-8 rounded-[40px] shadow-2xl border-b-[12px] border-orange-600 relative overflow-hidden transition-transform duration-100 ${isSpinning ? 'animate-vibrate' : ''}`}>
+
+                                <div className="flex flex-col mb-8 gap-4">
+                                    <div className="bg-zinc-900 border border-white/5 p-4 rounded-xl flex justify-between items-center shadow-inner">
+                                        <div className="flex flex-col">
+                                            <span className="text-[8px] text-zinc-500 font-bold uppercase mb-1">Status Panel</span>
+                                            <div className="font-mono text-orange-500 font-bold text-sm tracking-widest animate-pulse">
+                                                {currentStatus}
+                                            </div>
+                                        </div>
+                                        <div className="flex gap-1">
+                                            <div className="w-2 h-2 rounded-full bg-orange-500 shadow-[0_0_10px_rgba(249,115,22,0.5)]"></div>
+                                        </div>
+                                    </div>
+                                    <div className="h-1 w-full bg-zinc-800 rounded-full"></div>
+                                </div>
+
+                                <div className="aspect-square bg-zinc-900 rounded-full border-[12px] border-zinc-800 flex items-center justify-center relative shadow-[inset_0_20px_40px_rgba(0,0,0,1)] group">
+                                    <div className={`absolute inset-0 border-4 border-orange-500/10 rounded-full transition-all duration-1000 ${isSpinning ? 'scale-110 opacity-0' : 'scale-100 opacity-100'}`}></div>
+
+                                    <div className="w-4/5 h-4/5 rounded-full bg-gradient-to-tr from-white/5 to-white/10 border-2 border-white/10 backdrop-blur-[2px] relative overflow-hidden flex items-center justify-center group-hover:border-orange-500/30 transition-colors">
+                                        <div className={`w-full h-full flex items-center justify-center transition-all duration-700 transform ${isSpinning ? 'animate-wash-spin' : ''}`}>
+                                            <div className="relative">
+                                                <Icon name={navItems.find(i => i.id === activeCycle).icon} size={100} className="text-orange-500 opacity-80" />
+                                            </div>
+                                        </div>
+                                        <div className="absolute -top-1/4 -right-1/4 w-full h-full bg-gradient-to-bl from-white/20 via-transparent to-transparent rotate-45 pointer-events-none"></div>
+                                    </div>
+
+                                    {[0, 60, 120, 180, 240, 300].map(deg => (
+                                        <div
+                                            key={deg}
+                                            className="absolute w-4 h-4 bg-zinc-800 rounded-sm border border-black shadow-lg"
+                                            style={{ transform: `rotate(${deg}deg) translateY(-170px)` }}
+                                        ></div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="mt-8 bg-black text-white p-4 inline-block border-l-4 border-orange-500 shadow-xl">
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Quality Assured</p>
+                                <p className="text-xs font-black uppercase italic tracking-tighter">Your CLOTHES is in GOOD hands!</p>
+                            </div>
+                        </div>
+
+                        <div className="w-full max-w-xl">
+
+                            {/* Navigation Tabbed Interface */}
+                            <div ref={navRef} className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-10 scroll-mt-32">
+                                {navItems.map((item) => (
+                                    <button
+                                        key={item.id}
+                                        onClick={() => handleCycleChange(item.id)}
+                                        disabled={isSpinning}
+                                        className={`group relative overflow-hidden px-4 py-4 text-[10px] font-black uppercase tracking-widest transition-all duration-300 border-2
+                          ${activeCycle === item.id
+                                                ? 'bg-black text-white border-black scale-105 z-10 shadow-2xl'
+                                                : 'bg-white text-black border-zinc-200 hover:border-orange-500'}
+                        `}
+                                    >
+                                        <div className="flex flex-col items-center gap-2">
+                                            <Icon name={item.icon} size={16} className={activeCycle === item.id ? 'text-orange-500' : 'text-zinc-400 group-hover:text-black'} />
+                                            {item.label}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Dynamic Experience Cards */}
+                            <div className="relative min-h-[400px]">
+
+                                <div className={`transition-all duration-500 ${isSpinning ? 'opacity-30 blur-sm scale-95' : 'opacity-100 blur-0 scale-100'}`}>
+                                    {activeCycle === 'load' && (
+                                        <div className="space-y-8">
+                                            <div className="bg-orange-500 p-8 shadow-[10px_10px_0px_0px_rgba(0,0,0,1)] border-2 border-black">
+                                                <h2 className="text-4xl sm:text-6xl font-black uppercase leading-none tracking-tighter text-black">
+                                                    Tough on <span className="block text-white italic">Grime.</span>
+                                                </h2>
+                                            </div>
+                                            <div className="space-y-4 border-l-4 border-black pl-6">
+                                                <p className="text-xl text-zinc-800 font-bold leading-tight uppercase italic">
+                                                    "Your CLOTHES is in GOOD hands!"
+                                                </p>
+                                                <p className="text-zinc-500 font-medium">
+                                                    Serving the Legazpi community with professional care. We handle everything from basic wash to delicate dry cleaning.
+                                                </p>
+                                            </div>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div className="bg-zinc-900 text-white p-4 flex items-center gap-4">
+                                                    <div className="p-2 bg-orange-500 rounded-full"><Icon name="phone" size={20} className="text-black" /></div>
+                                                    <div>
+                                                        <p className="text-[10px] font-bold uppercase text-zinc-400">Call Now</p>
+                                                        <p className="font-black uppercase">0999 667 3681</p>
+                                                    </div>
+                                                </div>
+                                                <div className="bg-zinc-100 p-4 flex items-center gap-4 border border-zinc-200">
+                                                    <div className="p-2 bg-black rounded-full text-white"><Icon name="sparkles" size={20} /></div>
+                                                    <div>
+                                                        <p className="text-[10px] font-bold uppercase text-zinc-500">Service</p>
+                                                        <p className="font-black uppercase">PICK-UP & DELIVERY</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {activeCycle === 'wash' && (
+                                        <div className="space-y-6">
+                                            <h2 className="text-4xl font-black uppercase tracking-tighter">Full Service <span className="text-orange-500 underline decoration-black underline-offset-8">Menu</span></h2>
+                                            <div className="grid gap-3">
+                                                {[
+                                                    { title: 'WASH', tag: 'Standard', desc: 'Deep cleaning cycle.' },
+                                                    { title: 'DRY', tag: 'Heat-Treated', desc: 'Gentle industrial drying.' },
+                                                    { title: 'FOLD', tag: 'Professional', desc: 'Neat and ready to store.' },
+                                                    { title: 'HAND WASH', tag: 'Specialty', desc: 'For your delicate fabrics.' },
+                                                    { title: 'DRY CLEAN', tag: 'Premium', desc: 'Full dry cleaning service.' }
+                                                ].map((s, i) => (
+                                                    <div key={i} className="group flex justify-between items-center p-5 bg-white border-2 border-zinc-200 hover:border-black hover:bg-zinc-50 transition-all cursor-default">
+                                                        <div>
+                                                            <h3 className="font-black uppercase text-xl text-black group-hover:text-orange-500 transition-colors">{s.title}</h3>
+                                                            <p className="text-[10px] text-zinc-400 font-bold uppercase">{s.desc}</p>
+                                                        </div>
+                                                        <span className="text-[10px] font-black bg-zinc-100 px-3 py-1 rounded-full uppercase tracking-tighter">{s.tag}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {activeCycle === 'spin' && (
+                                        <div className="space-y-8">
+                                            <h2 className="text-4xl font-black uppercase tracking-tighter">Flat Rate <span className="text-orange-500">Value.</span></h2>
+                                            <div className="bg-black text-white p-8 relative overflow-hidden border-b-8 border-orange-500">
+                                                <div className="relative z-10 space-y-4">
+                                                    {[
+                                                        { label: 'WASH', price: '50' },
+                                                        { label: 'DRY', price: '50' },
+                                                        { label: 'FOLD', price: '50' }
+                                                    ].map((p, i) => (
+                                                        <div key={i} className="flex justify-between items-end border-b border-white/10 pb-4">
+                                                            <div>
+                                                                <p className="text-[10px] font-bold text-orange-500 uppercase tracking-widest">Service</p>
+                                                                <p className="text-2xl font-black uppercase tracking-tighter">{p.label}</p>
+                                                            </div>
+                                                            <span className="text-4xl font-black italic">₱{p.price}</span>
+                                                        </div>
+                                                    ))}
+                                                    <div className="pt-4 flex items-center gap-4">
+                                                        <Icon name="sparkles" className="text-orange-500" />
+                                                        <p className="text-xs font-black uppercase text-zinc-400">Affordable Quality for Legazpi residents</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {activeCycle === 'dry' && (
+                                        <div className="space-y-8">
+                                            <h2 className="text-4xl font-black uppercase tracking-tighter">Visit <span className="text-orange-500">Us.</span></h2>
+                                            <div className="bg-zinc-100 border-2 border-black p-6 space-y-6">
+                                                <div className="space-y-6">
+                                                    <div className="space-y-2">
+                                                        <h4 className="font-black uppercase tracking-widest text-orange-500 text-sm">Main Address</h4>
+                                                        <p className="text-zinc-800 font-bold leading-tight">
+                                                            Imperial Court Subdivision, Phase II,<br />
+                                                            Barangay 24, Legazpi City,<br />
+                                                            Philippines, 4500
+                                                        </p>
+                                                    </div>
+                                                    <div className="grid grid-cols-2 gap-4">
+                                                        <div className="space-y-2">
+                                                            <h4 className="font-black uppercase tracking-widest text-orange-500 text-sm">Mobile</h4>
+                                                            <p className="text-zinc-800 font-bold">0999 667 3681</p>
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                            <h4 className="font-black uppercase tracking-widest text-orange-500 text-sm">Area</h4>
+                                                            <p className="text-zinc-800 font-bold">Legazpi Area</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div className="p-4 bg-orange-100 border-l-4 border-orange-500">
+                                                    <p className="text-[10px] font-black uppercase text-orange-800">Available Now</p>
+                                                    <p className="text-sm font-bold">Pick-up and delivery available for Legazpi Area residents!</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* Ticker Tape */}
+                    <div className="w-full bg-orange-500 text-black py-3 overflow-hidden border-y-4 border-black mt-20">
+                        <div className="flex whitespace-nowrap animate-marquee">
+                            <div className="flex gap-12 font-black italic uppercase tracking-widest text-xl">
+                                <span>50 PESOS WASH</span>
+                                <span>•</span>
+                                <span>50 PESOS DRY</span>
+                                <span>•</span>
+                                <span>50 PESOS FOLD</span>
+                                <span>•</span>
+                                <span>PICK-UP & DELIVERY</span>
+                                <span>•</span>
+                                <span>BARANGAY 24 LEGAZPI</span>
+                                <span>•</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Footer */}
+                    <footer className="w-full bg-black text-white py-12 px-4 border-t-4 border-orange-500">
+                        <div className="container mx-auto grid grid-cols-1 md:grid-cols-3 gap-12 items-start">
+                            <div className="space-y-4">
+                                <h3 className="text-3xl font-black italic uppercase tracking-tighter">
+                                    BIT<span className="text-orange-500">WASH</span>
+                                </h3>
+                                <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest max-w-[200px]">Imperial Court Subdivision, Legazpi City.</p>
+                            </div>
+                            <div className="grid grid-cols-1 gap-4">
+                                <span className="text-[10px] font-black uppercase text-orange-500 mb-2">Service Excellence</span>
+                                <p className="text-xs font-bold uppercase text-zinc-400 leading-relaxed italic">
+                                    "Your CLOTHES is in GOOD hands!"
+                                </p>
+                                <p className="text-lg font-black text-white">0999 667 3681</p>
+                            </div>
+                            <div className="bg-zinc-900 p-6 border border-white/5">
+                                <p className="text-[10px] font-bold text-orange-500 uppercase mb-2">Service Menu</p>
+                                <ul className="text-[10px] font-black text-zinc-400 space-y-1">
+                                    <li>WASH / DRY / FOLD</li>
+                                    <li>HAND WASH</li>
+                                    <li>DRY CLEAN</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div className="container mx-auto mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4 text-[10px] font-black uppercase tracking-[0.2em] text-zinc-600">
+                            <span>© 2024 Bitwash Legazpi. Professional Laundry Care.</span>
+                        </div>
+                    </footer>
+
+                    <style>{`
+                @keyframes marquee {
+                  0% { transform: translateX(0); }
+                  100% { transform: translateX(-50%); }
+                }
+                .animate-marquee {
+                  animation: marquee 20s linear infinite;
+                }
+              `}</style>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
